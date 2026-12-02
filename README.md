@@ -31,7 +31,7 @@ while the app runs. Leave it out only when the app already has Prebid Mobile (se
 product. In a `Package.swift`:
 
 ```swift
-.package(url: "https://github.com/rediads-hq/rediads-ios.git", from: "0.1.5"),
+.package(url: "https://github.com/rediads-hq/rediads-ios.git", from: "0.1.6"),
 // and in your target's dependencies:
 .product(name: "RediadsDisplay", package: "rediads-ios"),
 ```
@@ -44,8 +44,8 @@ the Rediads pods it needs) and RediadsOM.
 source 'https://github.com/rediads-hq/rediads-ios.git'
 source 'https://cdn.cocoapods.org/'
 
-pod 'RediadsDisplay', '0.1.5'   # or 'RediadsGAM' for Google Ad Manager, 'RediadsAdMob' for AdMob
-pod 'RediadsOM', '0.1.5'
+pod 'RediadsDisplay', '0.1.6'   # or 'RediadsGAM' for Google Ad Manager, 'RediadsAdMob' for AdMob
+pod 'RediadsOM', '0.1.6'
 ```
 
 Google's pods declare iOS 12, which current Xcode rejects ("deployment target ... is set to 12.0").
@@ -272,6 +272,33 @@ rewarded.load(adMobAdUnitID: "ca-app-pub-XXXX/YYYY") { ad, error in self.adMobRe
 
 `RediadsAdMobInterstitial` works like the rewarded one. AdMob setup (app, ad units, mediation group
 with the custom event class names and `{"hb_pb":"5.00"}` parameters): ask Rediads for the AdMob setup guide.
+
+### Without any app code (AdMob or Ad Manager)
+
+If your app can't call Rediads, add only the RediadsAdMob package, keep Google's `-ObjC` linker flag, and set
+Rediads up as custom events in the waterfall:
+- AdMob: in the mediation groups.
+- Ad Manager: in the yield groups.
+
+Use one class for every format, `RediadsMediationAdapter`, with a parameter such as:
+
+```json
+{"account":"YOUR_ACCOUNT_ID","placement":"level_end","floor":"5.00"}
+```
+
+| Field | Required | Meaning |
+|---|---|---|
+| `account` | Yes | Your Rediads account ID. The SDK starts itself with it. |
+| `placement` | Yes | The slot name. Use a different one for each ad unit. |
+| `floor` | No (0) | USD CPM. Rediads serves only when its bid pays at least this. Set it to the custom event's eCPM. |
+| `format` | No | `display`, `video` or `display_and_video`. Default: display for banners and interstitials, video for rewarded. |
+
+- Add several custom events for the same placement with different floors and eCPMs, e.g. 5.00, 3.00 and 1.00.
+  Rediads runs one auction per waterfall, and the highest layer its bid pays for serves it. The other layers
+  answer at once, without contacting the server.
+- Floors must differ between the custom events of one placement.
+- In Ad Manager the parameter belongs to the yield group, so give each ad unit its own yield group.
+- Keep AdMob's or Ad Manager's own banner refresh on. Each refresh is a new Rediads auction.
 
 ## 6. Events and errors
 
