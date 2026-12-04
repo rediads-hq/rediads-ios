@@ -10,7 +10,9 @@
 	<key>NSPrivacyAccessedAPITypes</key>
 	<array>
 		<dict>
-			<!-- The user agent cache, and the consent strings (TCF, GPP, US Privacy) the app's CMP writes. -->
+			<!-- The user agent cache, the consent strings (TCF, GPP, US Privacy) the app's CMP writes, and
+			     the cached remote config (change 48). The telemetry install ID (change 47) and the remote
+			     config's install key are kept in a file the backups skip, not in UserDefaults. -->
 			<key>NSPrivacyAccessedAPIType</key>
 			<string>NSPrivacyAccessedAPICategoryUserDefaults</string>
 			<key>NSPrivacyAccessedAPITypeReasons</key>
@@ -22,7 +24,8 @@
 	<key>NSPrivacyCollectedDataTypes</key>
 	<array>
 		<dict>
-			<!-- IDFA when the user allows tracking, otherwise IDFV, in every bid request. -->
+			<!-- IDFA when the user allows tracking, otherwise IDFV, in every bid request; in telemetry, the
+			     SDK's random install ID and the IDFA when allowed (change 47). -->
 			<key>NSPrivacyCollectedDataType</key>
 			<string>NSPrivacyCollectedDataTypeDeviceID</string>
 			<key>NSPrivacyCollectedDataTypeLinked</key>
@@ -78,11 +81,12 @@
 			</array>
 		</dict>
 		<dict>
-			<!-- Telemetry: how long auctions and creative loads take. No identifiers, so not linked. -->
+			<!-- Telemetry: how long auctions and creative loads take. Linked since change 47: batches carry
+			     the SDK's install ID and, when the user allowed tracking, the IDFA. -->
 			<key>NSPrivacyCollectedDataType</key>
 			<string>NSPrivacyCollectedDataTypePerformanceData</string>
 			<key>NSPrivacyCollectedDataTypeLinked</key>
-			<false/>
+			<true/>
 			<key>NSPrivacyCollectedDataTypeTracking</key>
 			<false/>
 			<key>NSPrivacyCollectedDataTypePurposes</key>
@@ -92,11 +96,12 @@
 			</array>
 		</dict>
 		<dict>
-			<!-- Telemetry: why auctions and creative loads fail; SDK, app and OS versions, device model. -->
+			<!-- Telemetry: why auctions and creative loads fail; SDK, app and OS versions, device model.
+			     Linked since change 47, as above. -->
 			<key>NSPrivacyCollectedDataType</key>
 			<string>NSPrivacyCollectedDataTypeOtherDiagnosticData</string>
 			<key>NSPrivacyCollectedDataTypeLinked</key>
-			<false/>
+			<true/>
 			<key>NSPrivacyCollectedDataTypeTracking</key>
 			<false/>
 			<key>NSPrivacyCollectedDataTypePurposes</key>

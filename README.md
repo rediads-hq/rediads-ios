@@ -31,7 +31,7 @@ while the app runs. Leave it out only when the app already has Prebid Mobile (se
 product. In a `Package.swift`:
 
 ```swift
-.package(url: "https://github.com/rediads-hq/rediads-ios.git", from: "0.1.6"),
+.package(url: "https://github.com/rediads-hq/rediads-ios.git", from: "0.1.7"),
 // and in your target's dependencies:
 .product(name: "RediadsDisplay", package: "rediads-ios"),
 ```
@@ -44,8 +44,8 @@ the Rediads pods it needs) and RediadsOM.
 source 'https://github.com/rediads-hq/rediads-ios.git'
 source 'https://cdn.cocoapods.org/'
 
-pod 'RediadsDisplay', '0.1.6'   # or 'RediadsGAM' for Google Ad Manager, 'RediadsAdMob' for AdMob
-pod 'RediadsOM', '0.1.6'
+pod 'RediadsDisplay', '0.1.7'   # or 'RediadsGAM' for Google Ad Manager, 'RediadsAdMob' for AdMob
+pod 'RediadsOM', '0.1.7'
 ```
 
 Google's pods declare iOS 12, which current Xcode rejects ("deployment target ... is set to 12.0").
@@ -111,7 +111,29 @@ Options, set before `start`:
 | `RediadsAds.debugLogging` | `false` | Detailed SDK logs in the console. |
 | `RediadsAds.childDirected` | `false` | Turn on if your app is aimed at children under 13 (US COPPA). Can change at any time, e.g. per user in apps for mixed audiences. See Privacy. |
 | `RediadsAds.appStoreID` | `nil` | Your app's App Store ID, the number in its App Store link (`"123456789"` for `apps.apple.com/app/id123456789`). Ad networks need it for app-install ads that open the App Store inside your app. Set it once your app is on the App Store. |
+| `RediadsAds.remoteConfigURL` | `nil` (Rediads' feed) | Only for testing the remote config against another server. `""` reads none. |
 | `serverURL:` argument | production | Only for testing against another server. |
+
+### Remote config
+
+Rediads can change some of the SDK's settings for your account without an app update. At `start` the
+SDK uses the config it cached on the device, then fetches the current one in the background (at most
+about once an hour, and when the app comes back to the foreground). It can:
+
+- switch the SDK off for your app, for some SDK versions, or for a share of installs, or switch off one
+  kind of ad (banner, interstitial, rewarded) or video. Loads then fail with `disabled` (see Errors), banners
+  stop refreshing, and mediation custom events answer "no fill", so other demand serves. Display-and-video
+  ads ask for display only while video is off;
+- change the bid request timeouts, the banner render timeout (10 s by default; SDK versions before remote config used 6 s),
+  the default banner refresh interval and the range your `refreshInterval` is kept in, whether banners
+  refresh only while on screen, and how long the no-code custom event keeps a bid;
+- turn telemetry off, or keep it to a share of installs (never on if you turned it off);
+- treat every request as child-directed (never the reverse);
+- give test bids and detailed logs to listed devices. `start` logs this install's device key
+  (`Rediads: remote config device key <key>`, also `RediadsAds.remoteConfigDeviceKey`); send it to
+  Rediads to have a test device added.
+
+On the very first launch, before the first fetch answers, the SDK uses its defaults.
 
 ## 4. Banner
 
@@ -130,7 +152,8 @@ banner.load()
 - `placement` names the slot; it appears as the slot in Rediads reporting. Use one name per ad
   position.
 - Sizes: `banner320x50`, `mediumRectangle300x250`, `leaderboard728x90`, or any `CGSize`.
-- The banner refreshes every `refreshInterval` seconds (15 to 120, default 60) while on screen.
+- The banner refreshes every `refreshInterval` seconds (15 to 120, default 60) while on screen; a
+  negative value turns refresh off. Rediads' remote config can change the default and narrow the range.
   `stopRefresh()` stops it; `load()` starts again.
 - Keep a strong reference to the banner (for example as a property, or through its superview).
 
@@ -317,6 +340,7 @@ Errors are `NSError`s in `RediadsError.domain` (`RediadsAds.errorDomain` in Obje
 | `invalidConfiguration` | Bad account, app not registered, bad size | Fix the integration. |
 | `notStarted` | `start` was not called | Call `RediadsAds.start` first. |
 | `notReady` | `show` before the interstitial or rewarded ad loaded | Check `isReady`. |
+| `disabled` (10) | Rediads switched the SDK, this kind of ad or video off for your app (remote config) | Nothing; ads load again once Rediads switches them back on. |
 | `renderFailed`, `server`, `unknown` | Other failures | The original error is in `NSUnderlyingErrorKey`. |
 
 ## 7. Privacy
@@ -339,12 +363,23 @@ Errors are `NSError`s in `RediadsError.domain` (`RediadsAds.errorDomain` in Obje
   (ads shown), product interaction (ad clicks) and coarse location (from the IP address), all for
   third-party advertising and analytics; performance data and other diagnostic data (telemetry, not
   linked to the user), for app functionality and analytics; and UserDefaults (consent strings, the
-  SDK's own cache). If you turn on Prebid's `shareGeoLocation`, also declare precise location
+  SDK's own cache and its remote config). If you turn on Prebid's `shareGeoLocation`, also declare precise location
   yourself.
 - **Telemetry:** the SDK sends Rediads diagnostics so we can find problems your users run into: how
   long each ad request and each ad load took, why one failed (timeout, network, server, an ad that
   couldn't render), for GAM bidding-only ads what GAM served (line item and creative IDs), ad
   clicks, the ad type and placement, and the SDK, app and OS versions and device model.
-  No user or device identifiers. Events are batched (at most every 30 s, and when the app goes to
-  the background). To turn it off, set `RediadsAds.telemetryEnabled = false` before `start`.
+  It also sends a random install ID the SDK makes for your app (not derived from the device; a reinstall
+  or a phone restored from a backup gets a new one, since it is kept out of backups, and so does a change to
+  the IDFA or to the tracking permission) and, only when the user
+  allowed tracking, the IDFA. Neither is sent for child-directed requests (`childDirected`, or the remote
+  config's child-directed setting) or when GDPR consent doesn't allow device access. The install ID also
+  goes in every ad request, for Rediads' analytics only: our server never passes it to bidders. Events are
+  batched (at most every 30 s, and when the app goes to the background). To turn it off, set
+  `RediadsAds.telemetryEnabled = false` before `start`.
+- **Remote config:** fetching it sends only your account ID (in the URL) and standard HTTP headers, to
+  `jeanie-server.symplor.com` over HTTPS, without cookies. The SDK keeps the config in `UserDefaults` and
+  a random install key in a file the phone's backups skip; the key never leaves the device and isn't linked
+  to the IDFA or IDFV, or to the telemetry install ID. Rollout and sampling come from it, and its hash is the device key used for test
+  devices.
 
